@@ -1,7 +1,7 @@
 # Security Vulnerability Audit - pysynthdata
 
 **Audit Date:** 2026-10-27
-**Repository:** /Users/georgimullassery/Desktop/Projects/pysynthdata
+**Repository:** https://github.com/Mullassery/PySynthData
 **Total Findings:** 2302
 
 ## Summary
