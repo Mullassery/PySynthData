@@ -9,6 +9,57 @@ for the real commit history).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-14
+
+### Added
+- `generate --paif PATH`: nullability and uniqueness checks, row counts per entity, constraint
+  violations (`SYNTH.QUALITY.*`), low fidelity, row-count mismatches and differential-privacy
+  spend. Part of the Data Pipeline Reliability & Quality family: findings are written as PAIF 1.0, the family's shared format, and with `PAIF_OUTPUT_DIR` set a copy goes to the family's inbox, where PyTaskWireCheck merges them.
+- `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`,
+  `docs/internal/ROADMAP_HONEST.md`, `.github/dependabot.yml`,
+  `.github/ISSUE_TEMPLATE/bug_report.yml`,
+  `.github/ISSUE_TEMPLATE/feature_request.yml`,
+  `.github/pull_request_template.md`.
+- CI: a `python-tests` job that builds the extension with `maturin develop`
+  and runs `pytest python/tests` (previously CI built wheels but never ran
+  the Python test suite). A `dependency-audit` job running `cargo audit`
+  (unverified — this sandbox has no network access to crates.io/PyPI, so it
+  has not actually been executed against the current dependency tree).
+- CI: a `python-lint` job running `ruff check .`. Added because, after the
+  E501 fixes above, `ruff check .` is genuinely clean under the project's
+  configured ruleset (`select = ["E", "F", "W"]`) — verified `black --check`
+  and `mypy` separately still have real, pre-existing debt (5 files need
+  reformatting under `black`; 29 `mypy --strict` errors), so only `ruff` was
+  wired into CI as a gate; `black`/`mypy` are left as documented, unenforced
+  debt in `docs/internal/ROADMAP_HONEST.md`.
+
+See `docs/internal/ROADMAP_HONEST.md` for what is and isn't implemented, and for
+technical-debt items intentionally left unfixed in this pass.
+
+### Fixed
+- A release with no PyPI publishing method configured (no `PYPI_API_TOKEN` secret, no trusted
+  publisher) now fails, saying what is missing. Before, it passed green with nothing on PyPI.
+- `--faker` ran after the quality report and could overwrite keys, break constraints or duplicate
+  unique fields while fidelity still read 1.0. Key and constrained fields are refused with a clear
+  error, and unique fields use `Faker.unique`.
+- `python/pysynthdata/__init__.py` `__version__` was hardcoded to `"0.4.0"`
+  while `Cargo.toml`/`pyproject.toml` were both at `0.5.0`. Bumped to
+  `"0.5.0"` to match.
+- Fixed all 19 `ruff` E501 (line-too-long) findings flagged in
+  `docs/internal/ROADMAP_HONEST.md`: 15 in `pysynthdata/_mcp_tools.py` (wrapped long
+  MCP tool-schema dict literals and f-string error messages across
+  multiple lines), 2 in `python/pysynthdata/api.py` (wrapped docstring
+  `>>> ` example lines), 1 in
+  `python/pysynthdata/scripts/post_install.py` (simplified an
+  overly-defensive `hasattr` version-print example, since `__version__`
+  is always set), and 1 in `python/tests/test_privacy_and_streaming.py`
+  (wrapped a chained `pyarrow` method call). `ruff check .` is now clean
+  (`All checks passed!`).
+- `pyproject.toml`'s `[tool.ruff]` used the deprecated top-level
+  `select` key, which printed a deprecation warning on every `ruff`
+  invocation. Moved `select` into a `[tool.ruff.lint]` table; behavior
+  is unchanged, warning is gone.
+
 ### Removed
 - Deleted a top-level `pysynthdata/` directory tree (`cli.py`,
   `cli_dashboard.py`, `_mcp_connector.py`, `scripts/post_install.py`,
@@ -35,46 +86,6 @@ for the real commit history).
   (`src/bin/cli.rs`). Confirmed nothing (`README.md`, CI, docs) invoked
   `cargo run`.
 
-### Fixed
-- `python/pysynthdata/__init__.py` `__version__` was hardcoded to `"0.4.0"`
-  while `Cargo.toml`/`pyproject.toml` were both at `0.5.0`. Bumped to
-  `"0.5.0"` to match.
-- Fixed all 19 `ruff` E501 (line-too-long) findings flagged in
-  `docs/internal/ROADMAP_HONEST.md`: 15 in `pysynthdata/_mcp_tools.py` (wrapped long
-  MCP tool-schema dict literals and f-string error messages across
-  multiple lines), 2 in `python/pysynthdata/api.py` (wrapped docstring
-  `>>> ` example lines), 1 in
-  `python/pysynthdata/scripts/post_install.py` (simplified an
-  overly-defensive `hasattr` version-print example, since `__version__`
-  is always set), and 1 in `python/tests/test_privacy_and_streaming.py`
-  (wrapped a chained `pyarrow` method call). `ruff check .` is now clean
-  (`All checks passed!`).
-- `pyproject.toml`'s `[tool.ruff]` used the deprecated top-level
-  `select` key, which printed a deprecation warning on every `ruff`
-  invocation. Moved `select` into a `[tool.ruff.lint]` table; behavior
-  is unchanged, warning is gone.
-
-### Added
-- `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`,
-  `docs/internal/ROADMAP_HONEST.md`, `.github/dependabot.yml`,
-  `.github/ISSUE_TEMPLATE/bug_report.yml`,
-  `.github/ISSUE_TEMPLATE/feature_request.yml`,
-  `.github/pull_request_template.md`.
-- CI: a `python-tests` job that builds the extension with `maturin develop`
-  and runs `pytest python/tests` (previously CI built wheels but never ran
-  the Python test suite). A `dependency-audit` job running `cargo audit`
-  (unverified — this sandbox has no network access to crates.io/PyPI, so it
-  has not actually been executed against the current dependency tree).
-- CI: a `python-lint` job running `ruff check .`. Added because, after the
-  E501 fixes above, `ruff check .` is genuinely clean under the project's
-  configured ruleset (`select = ["E", "F", "W"]`) — verified `black --check`
-  and `mypy` separately still have real, pre-existing debt (5 files need
-  reformatting under `black`; 29 `mypy --strict` errors), so only `ruff` was
-  wired into CI as a gate; `black`/`mypy` are left as documented, unenforced
-  debt in `docs/internal/ROADMAP_HONEST.md`.
-
-See `docs/internal/ROADMAP_HONEST.md` for what is and isn't implemented, and for
-technical-debt items intentionally left unfixed in this pass.
 ## [0.5.3] - 2026-10-23
 
 ### Added
