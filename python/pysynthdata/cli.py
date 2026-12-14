@@ -9,6 +9,8 @@ from __future__ import annotations
 import argparse
 import sys
 
+from pysynthdata import _family
+
 
 def _cmd_infer_schema(args: argparse.Namespace) -> int:
     try:
@@ -236,6 +238,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="With --paif: exit 1 when a finding is at least this severe (default: high)",
     )
     generate_parser.set_defaults(func=_cmd_generate)
+
+    family_parser = subparsers.add_parser("family", help=_family.HELP)
+    _family.configure_parser(family_parser)
+    family_parser.set_defaults(func=lambda a: _family.run_args(a, "PySynthData"))
 
     return parser
 
