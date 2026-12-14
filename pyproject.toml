@@ -33,6 +33,7 @@ dev = [
     "ruff>=0.1",
     "mypy>=1.0",
     "pyyaml>=6.0",
+    "jsonschema>=4.0",  # validates PAIF output in the tests
 ]
 db = [
     "sqlalchemy>=2.0",
@@ -49,7 +50,7 @@ features = ["pyo3/extension-module"]
 include = ["LICENSE"]
 
 [tool.pytest.ini_options]
-testpaths = ["python/tests"]
+testpaths = ["python/tests", "tests"]
 
 [tool.black]
 line-length = 100

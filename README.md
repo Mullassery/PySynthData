@@ -54,6 +54,11 @@ pysynthdata generate schema.yaml --out ./data --rows 100 \
 `apply_faker_fields()`/`FakerFieldSpec` are also available from Python. Missing
 Faker raises `FakerUnavailable` rather than silently leaving blanks.
 
+Faker runs after the quality check, so the CLI keeps it from breaking what was
+checked: a primary-key or relationship field, or one with a range/pattern/length
+constraint, is refused with an error, and a `unique: true` field gets unique
+values (`Faker.unique`), failing clearly if the provider runs out.
+
 ## Generate from the CLI
 
 The CLI is no longer limited to schema inference:
@@ -70,6 +75,25 @@ pysynthdata generate schema.yaml --out ./dp --rows 5000 \
 `generate` loads YAML/JSON schemas, preserves FK relationships/constraints,
 and writes one file per entity as CSV, JSON or Parquet. It prints the real
 fidelity score, constraint-violation count, and privacy spend when enabled.
+
+### Test-data quality for the pipeline family (PAIF)
+
+`--paif PATH` (or `-` for stdout) also writes the data's quality as PAIF 1.0,
+the finding format of the Data Pipeline Reliability & Quality family, so the
+merged report shows whether the fixtures other tools tested against fit their
+schema:
+
+```bash
+pysynthdata generate schema.yaml --out ./fixtures --rows 1000 --paif synth.paif.json
+```
+
+It holds nullability and uniqueness checks for the world, a row-count check
+and output count per entity (`synthetic.dataset:<entity>`), findings for
+constraint violations (`SYNTH.QUALITY.*`), fidelity under `--min-fidelity`
+(`SYNTH.FIDELITY.LOW`), entities with fewer rows than asked
+(`SYNTH.COUNT.MISMATCH`), and the privacy budget spent
+(`SYNTH.PRIVACY.DP_APPLIED`). Input errors exit 2 with `--paif`; findings at
+`--fail-on` (default `high`) exit 1.
 
 ## Installation
 

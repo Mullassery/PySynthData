@@ -64,8 +64,8 @@ jobs:
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
       - run: pip install maturin
       - run: maturin develop --release
-      - run: pip install -e ".[dev,db,config]"
-      - run: pytest python/tests -v
+      - run: pip install -e ".[dev,db,faker]"
+      - run: pytest -v  # testpaths in pyproject.toml: python/tests and tests
 
   python-lint:
     name: Python lint (ruff)

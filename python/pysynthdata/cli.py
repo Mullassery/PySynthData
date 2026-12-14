@@ -34,13 +34,22 @@ def _cmd_infer_schema(args: argparse.Namespace) -> int:
 
 
 def _cmd_generate(args: argparse.Namespace) -> int:
+    if args.min_fidelity is not None and not 0.0 <= args.min_fidelity <= 1.0:
+        print(
+            f"error: --min-fidelity must be between 0 and 1, got {args.min_fidelity}",
+            file=sys.stderr,
+        )
+        return 2
+    if (args.min_fidelity is not None or args.fail_on != "high") and not args.paif:
+        print("error: --min-fidelity and --fail-on only apply with --paif", file=sys.stderr)
+        return 2
     try:
         from pathlib import Path
 
         from pysynthdata.api import PrivacyBudget, WorldGenerator, load_schema
     except ImportError as exc:
         print(f"error: {exc}", file=sys.stderr)
-        return 1
+        return 2 if args.paif else 1
 
     try:
         schema = load_schema(args.schema)
@@ -54,20 +63,21 @@ def _cmd_generate(args: argparse.Namespace) -> int:
             world = generator.generate(args.rows, args.seed)
     except Exception as exc:
         print(f"error: {exc}", file=sys.stderr)
-        return 1
+        return 2 if args.paif else 1
 
     if args.faker:
         try:
-            from pysynthdata.faker_fields import apply_faker_fields, parse_spec
+            from pysynthdata.faker_fields import apply_faker_fields, parse_spec, schema_rules
 
             apply_faker_fields(
                 world,
                 [parse_spec(value) for value in args.faker],
                 seed=args.seed,
+                rules=schema_rules(args.schema),
             )
         except Exception as exc:
             print(f"error: {exc}", file=sys.stderr)
-            return 1
+            return 2 if args.paif else 1
 
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -92,15 +102,45 @@ def _cmd_generate(args: argparse.Namespace) -> int:
                 written[name] = str(path)
     except Exception as exc:
         print(f"error: writing output failed: {exc}", file=sys.stderr)
-        return 1
+        return 2 if args.paif else 1
 
-    print(f"Generated {args.rows} rows/entity (seed={args.seed}) -> {out_dir}")
+    # With --paif - the document owns stdout; the summary goes to stderr.
+    summary_to = sys.stderr if args.paif == "-" else sys.stdout
+    print(f"Generated {args.rows} rows/entity (seed={args.seed}) -> {out_dir}", file=summary_to)
     for name, path in written.items():
-        print(f"  {name}: {path}")
-    print(f"fidelity_score={world.fidelity_score:.4f} violations={world.constraint_violations}")
+        print(f"  {name}: {path}", file=summary_to)
+    print(
+        f"fidelity_score={world.fidelity_score:.4f} violations={world.constraint_violations}",
+        file=summary_to,
+    )
     if world.privacy_report:
-        print(f"privacy={world.privacy_report}")
+        print(f"privacy={world.privacy_report}", file=summary_to)
+    if args.paif:
+        return _write_paif(args, world)
     return 0
+
+
+def _write_paif(args: argparse.Namespace, world) -> int:
+    from pysynthdata import _paif, paif_report
+
+    doc = paif_report.new_document(["pysynthdata", *sys.argv[1:]], args.schema)
+    with _paif.otel_span("pysynthdata.generate", doc):
+        paif_report.add_world(
+            doc,
+            schema_path=args.schema,
+            rows_requested=args.rows,
+            data=world.data,
+            quality=world.quality_report,
+            privacy=world.privacy_report,
+            faker_fields=list(args.faker),
+            min_fidelity=args.min_fidelity if args.min_fidelity is not None else 0.0,
+        )
+    try:
+        doc.write(None if args.paif == "-" else args.paif)
+    except OSError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    return paif_report.exit_code(doc, args.fail_on)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -172,6 +212,28 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         metavar="Entity.field=provider",
         help="Fill a field with a Faker provider, e.g. Customer.email=email",
+    )
+    paif = generate_parser.add_argument_group(
+        "PAIF (the Data Pipeline Reliability & Quality family's finding format)"
+    )
+    paif.add_argument(
+        "--paif",
+        default=None,
+        metavar="PATH",
+        help="Also write the data's quality as a PAIF 1.0 document to PATH ('-' for stdout)",
+    )
+    paif.add_argument(
+        "--min-fidelity",
+        type=float,
+        default=None,
+        metavar="SCORE",
+        help="With --paif: report SYNTH.FIDELITY.LOW under this score (0-1)",
+    )
+    paif.add_argument(
+        "--fail-on",
+        choices=["critical", "high", "medium", "low", "info", "never"],
+        default="high",
+        help="With --paif: exit 1 when a finding is at least this severe (default: high)",
     )
     generate_parser.set_defaults(func=_cmd_generate)
 
