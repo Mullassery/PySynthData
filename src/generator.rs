@@ -168,6 +168,7 @@ impl WorldGenerator {
             };
             let mut rows: Vec<Value> = Vec::with_capacity(num_records);
             let mut unique_seen: HashMap<String, HashSet<String>> = HashMap::new();
+            let fk_pools = build_fk_pools(entity_name, entity, &fk_sources, &entities);
 
             for _ in 0..num_records {
                 rows.push(generate_row(
@@ -177,8 +178,7 @@ impl WorldGenerator {
                     &range_constraints,
                     &length_constraints,
                     &pattern_constraints,
-                    &fk_sources,
-                    &entities,
+                    &fk_pools,
                     &mut unique_seen,
                 ));
             }
@@ -257,6 +257,7 @@ impl WorldGenerator {
             };
             let mut unique_seen: HashMap<String, HashSet<String>> = HashMap::new();
             let mut chunk: Vec<Value> = Vec::with_capacity(chunk_size.min(num_records));
+            let fk_pools = build_fk_pools(entity_name, entity, &fk_sources, &entities);
 
             for _ in 0..num_records {
                 let row = generate_row(
@@ -266,8 +267,7 @@ impl WorldGenerator {
                     &range_constraints,
                     &length_constraints,
                     &pattern_constraints,
-                    &fk_sources,
-                    &entities,
+                    &fk_pools,
                     &mut unique_seen,
                 );
                 if must_retain {
@@ -372,6 +372,32 @@ impl GeneratedWorld {
     }
 }
 
+/// The values each foreign-key field of `entity_name` may take: the
+/// referenced field of every already-generated parent row, keyed by the
+/// child's field name. Built once per entity; rebuilding it for every child
+/// row made generation O(parents x children).
+fn build_fk_pools(
+    entity_name: &str,
+    entity: &crate::schema::Entity,
+    fk_sources: &HashMap<ConstraintKey, (String, String)>,
+    entities: &HashMap<String, Vec<Value>>,
+) -> HashMap<String, Vec<Value>> {
+    let mut pools = HashMap::new();
+    for field_name in entity.fields.keys() {
+        let key = (entity_name.to_string(), field_name.clone());
+        if let Some((src_entity, src_field)) = fk_sources.get(&key) {
+            if let Some(rows) = entities.get(src_entity) {
+                let pool = rows
+                    .iter()
+                    .filter_map(|r| r.get(src_field).cloned())
+                    .collect::<Vec<Value>>();
+                pools.insert(field_name.clone(), pool);
+            }
+        }
+    }
+    pools
+}
+
 /// Generate a single row for `entity_name`, identical logic to the inner loop
 /// body `generate()` used before it was factored out so `generate_streaming()`
 /// could reuse it without duplicating the field-generation/uniqueness/FK-pool
@@ -384,8 +410,7 @@ fn generate_row(
     range_constraints: &RangeConstraints,
     length_constraints: &LengthConstraints,
     pattern_constraints: &PatternConstraints,
-    fk_sources: &HashMap<ConstraintKey, (String, String)>,
-    entities: &HashMap<String, Vec<Value>>,
+    fk_pools: &HashMap<String, Vec<Value>>,
     unique_seen: &mut HashMap<String, HashSet<String>>,
 ) -> Value {
     let mut obj = Map::new();
@@ -397,28 +422,19 @@ fn generate_row(
             continue;
         }
 
-        let fk_pool: Option<Vec<Value>> =
-            fk_sources.get(&key).and_then(|(src_entity, src_field)| {
-                entities.get(src_entity).map(|rows| {
-                    rows.iter()
-                        .filter_map(|r| r.get(src_field).cloned())
-                        .collect::<Vec<Value>>()
-                })
-            });
+        let fk_pool: Option<&[Value]> = fk_pools.get(field_name).map(Vec::as_slice);
 
         let range = range_constraints.get(&key).copied();
         let length = length_constraints.get(&key).copied();
         let pattern = pattern_constraints.get(&key);
 
-        let mut value =
-            generate_field_value(rng, field, range, length, pattern, fk_pool.as_deref());
+        let mut value = generate_field_value(rng, field, range, length, pattern, fk_pool);
 
         if field.unique {
             let seen = unique_seen.entry(field_name.clone()).or_default();
             let mut attempts = 0;
             while seen.contains(&value.to_string()) && attempts < 20 {
-                value =
-                    generate_field_value(rng, field, range, length, pattern, fk_pool.as_deref());
+                value = generate_field_value(rng, field, range, length, pattern, fk_pool);
                 attempts += 1;
             }
             if seen.contains(&value.to_string()) {
@@ -1022,6 +1038,28 @@ mod tests {
 
     #[test]
     fn test_foreign_key_generation_uses_parent_values() {
+        let schema = customer_account_schema();
+
+        let gen = WorldGenerator::new(schema);
+        let world = gen.generate(50, 3).unwrap();
+
+        let customer_ids: HashSet<String> = world.entities["Customer"]
+            .iter()
+            .map(|r| r["id"].as_str().unwrap().to_string())
+            .collect();
+
+        for row in &world.entities["Account"] {
+            let customer_id = row["customer_id"].as_str().unwrap();
+            assert!(
+                customer_ids.contains(customer_id),
+                "Account.customer_id {} does not reference a real Customer.id",
+                customer_id
+            );
+        }
+    }
+
+    /// Customer(id) <- Account(id, customer_id), one-to-many.
+    fn customer_account_schema() -> Schema {
         let mut schema = Schema::new();
         schema.add_entity("Customer".to_string());
         schema.add_entity("Account".to_string());
@@ -1075,22 +1113,37 @@ mod tests {
             to_field: "customer_id".to_string(),
             cardinality: Cardinality::OneToMany,
         });
+        schema
+    }
 
-        let gen = WorldGenerator::new(schema);
-        let world = gen.generate(50, 3).unwrap();
+    #[test]
+    fn foreign_key_generation_scales_linearly() {
+        // With the pool rebuilt for every child row this was 20k x 20k
+        // value clones (minutes in a debug build); built once it is fast.
+        let gen = WorldGenerator::new(customer_account_schema());
+        let started = std::time::Instant::now();
+        let world = gen.generate(20_000, 11).unwrap();
+        assert_eq!(world.entities["Account"].len(), 20_000);
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(20),
+            "took {:?}",
+            started.elapsed()
+        );
+    }
 
-        let customer_ids: HashSet<String> = world.entities["Customer"]
-            .iter()
-            .map(|r| r["id"].as_str().unwrap().to_string())
-            .collect();
-
-        for row in &world.entities["Account"] {
-            let customer_id = row["customer_id"].as_str().unwrap();
-            assert!(
-                customer_ids.contains(customer_id),
-                "Account.customer_id {} does not reference a real Customer.id",
-                customer_id
-            );
-        }
+    #[test]
+    fn streaming_and_batch_generation_agree_for_a_seed() {
+        let gen = WorldGenerator::new(customer_account_schema());
+        let world = gen.generate(300, 5).unwrap();
+        let mut streamed: HashMap<String, Vec<Value>> = HashMap::new();
+        gen.generate_streaming(300, 5, 64, |entity, chunk| {
+            streamed
+                .entry(entity.to_string())
+                .or_default()
+                .extend_from_slice(chunk);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(streamed, world.entities);
     }
 }
