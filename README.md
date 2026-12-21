@@ -1,10 +1,19 @@
 # PySynthData
 
-[![CI](../PySynthData/actions/workflows/ci.yml/badge.svg)](../PySynthData/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/pysynthdata.svg)](https://pypi.org/project/pysynthdata/)
-[![Python](https://img.shields.io/pypi/pyversions/pysynthdata.svg)](https://pypi.org/project/pysynthdata/)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
+<!-- badges:start -->
+[![PyPI Version](https://img.shields.io/pypi/v/pysynthdata?logo=pypi&logoColor=white)](https://pypi.org/project/pysynthdata/)
+[![PyPI Downloads](https://img.shields.io/pypi/dm/pysynthdata?label=downloads%2Fmonth&logo=pypi&logoColor=white)](https://pypistats.org/packages/pysynthdata)
+[![Python Versions](https://img.shields.io/pypi/pyversions/pysynthdata?logo=python&logoColor=white)](https://pypi.org/project/pysynthdata/)
+[![License](https://img.shields.io/github/license/Mullassery/PySynthData)](https://github.com/Mullassery/PySynthData/blob/main/LICENSE)
+
+[![CI](https://github.com/Mullassery/PySynthData/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Mullassery/PySynthData/actions/workflows/ci.yml)
 [![Rust](https://img.shields.io/badge/rust-stable-orange.svg)](https://www.rust-lang.org/)
+
+[![GitHub Stars](https://img.shields.io/github/stars/Mullassery/PySynthData?style=social)](https://github.com/Mullassery/PySynthData/stargazers)
+[![GitHub Forks](https://img.shields.io/github/forks/Mullassery/PySynthData?style=social)](https://github.com/Mullassery/PySynthData/forks)
+[![Last Commit](https://img.shields.io/github/last-commit/Mullassery/PySynthData)](https://github.com/Mullassery/PySynthData/commits/main)
+[![Open Issues](https://img.shields.io/github/issues/Mullassery/PySynthData)](https://github.com/Mullassery/PySynthData/issues)
+<!-- badges:end -->
 
 A Rust-native library for generating synthetic relational datasets from a schema: real row generation with foreign keys, constraints, differential privacy support, and quality scoring.
 
