@@ -49,6 +49,19 @@ PySynthData generates realistic synthetic relational data from a declarative sch
 
 Version 0.5.0 (published to PyPI). Core pipeline (schema definition, row generation, FKs, constraints, quality scoring, exports, differential privacy, streaming, schema inference) is implemented and tested. See [docs/internal/ROADMAP_HONEST.md](docs/internal/ROADMAP_HONEST.md) for unexposed work and limitations.
 
+## What is tested
+
+**Well**: automated tests run the real code, including failures, against the real database or service it needs. **Partly**: only some paths are tested, or a local stand-in replaces the outside service. **No**: no automated test runs it. Try anything not marked **Well** with your own setup before you rely on it.
+
+| Area | Tested | How | Not tested |
+|---|---|---|---|
+| Making data from a schema, links, limits | **Well** | 136 Rust tests, and Python tests | Very large data sets |
+| Faker fields, command line | **Partly** | Python tests | Every Faker type |
+| Noise and privacy budget | **Partly** | Rust tests | An independent review of the privacy maths |
+| Reading a schema from a database | **Partly** | A real SQLite file | PostgreSQL and MySQL |
+
+Last checked: 2026-12-23.
+
 ## Faker-backed fields
 
 Fill selected fields with locale-aware Faker providers after the Rust generator
