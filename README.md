@@ -47,7 +47,7 @@ PySynthData generates realistic synthetic relational data from a declarative sch
 
 ## Project status
 
-Version 0.5.0 (published to PyPI). Core pipeline (schema definition, row generation, FKs, constraints, quality scoring, exports, differential privacy, streaming, schema inference) is implemented and tested. See [docs/internal/ROADMAP_HONEST.md](docs/internal/ROADMAP_HONEST.md) for unexposed work and limitations.
+Version 0.6.0 in this repository; PyPI has 0.5.3. Core pipeline (schema definition, row generation, FKs, constraints, quality scoring, exports, differential privacy, streaming, schema inference) is implemented and tested. See [docs/internal/ROADMAP_HONEST.md](docs/internal/ROADMAP_HONEST.md) for unexposed work and limitations.
 
 ## What is tested
 
