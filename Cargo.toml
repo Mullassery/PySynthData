@@ -6,7 +6,7 @@ description = "Generate synthetic relational datasets from a schema: real row ge
 repository = "https://github.com/Mullassery/PySynthData"
 license = "Apache-2.0"
 publish = true
-authors = ["Georgi Mullassery <mullassery@gmail.com>"]
+authors = ["Georgi Mammen Mullassery <mullassery@gmail.com>"]
 keywords = ["synthetic-data", "data-generation", "testing", "privacy"]
 
 [dependencies]
